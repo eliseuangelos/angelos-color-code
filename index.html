@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AECC — Angelos Color Code</title>
+<meta name="description" content="AECC — Mathematical Color Identity Generator. Transforme seu nome em uma assinatura cromática matemática.">
+<script>/* aplica o tema salvo antes da renderização (evita flash) */
+try{document.documentElement.dataset.theme=localStorage.getItem('aecc-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+<script src="script.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <button id="theme" type="button"></button>
+    <h1 class="grad">AECC</h1>
+    <p class="full">ANGELOS COLOR CODE</p>
+    <p class="sub">Mathematical Color Identity Generator</p>
+    <p class="lead">Transforme seu nome em uma assinatura cromática matemática.</p>
+    <p class="how">Cada letra vale sua posição no alfabeto (A = 1 … Z = 26). Divida cada nome em três grupos, <b class="cr">R</b>-<b class="cg">G</b>-<b class="cb">B</b>, some as letras, multiplique e normalize para 0–255.</p>
+  </header>
+
+  <main>
+    <section aria-labelledby="t1">
+      <div class="sh"><span class="n">01</span><h2 id="t1">Identidade</h2>
+        <div class="row"><button id="reset" type="button">Restaurar padrão</button><button id="clear" type="button">Limpar</button></div>
+      </div>
+      <div class="grid" id="inputs"></div>
+    </section>
+
+    <section aria-labelledby="t2">
+      <div class="sh"><span class="n">02</span><h2 id="t2">Resultados</h2></div>
+      <div class="grid" id="results"></div>
+    </section>
+
+    <section aria-labelledby="t3">
+      <div class="sh"><span class="n">03</span><h2 id="t3">Memória matemática</h2></div>
+      <div id="memory"></div>
+      <details class="alpha"><summary>Tabela alfabética</summary><p id="alpha"></p></details>
+    </section>
+
+    <section aria-labelledby="t4">
+      <div class="sh"><span class="n">04</span><h2 id="t4">Paleta completa</h2></div>
+      <div class="card pal">
+        <div class="bar" id="bar"></div>
+        <div class="blend" id="blend"></div>
+        <ul class="legend" id="legend"></ul>
+        <div class="row">
+          <button id="copyPal" class="primary" type="button">Copiar paleta</button>
+          <select id="fmt" aria-label="Formato de exportação">
+            <option value="css">CSS (variáveis)</option><option value="scales">CSS + escalas</option><option value="hsl">CSS em HSL</option>
+            <option value="oklch">CSS em OKLCH</option><option value="tailwind">Tailwind</option><option value="scss">SCSS</option><option value="json">JSON</option><option value="cmyk">CMYK (impressão, aprox.)</option>
+          </select>
+          <button id="exportCss" type="button">Exportar</button>
+          <button id="share" type="button">Copiar link</button>
+          <button id="saveFav" type="button">Salvar favorita</button>
+          <button id="png" type="button">Baixar cartão PNG</button>
+        </div>
+        <pre class="code" id="css" aria-label="Exportação da paleta"></pre>
+        <p class="lbl favlbl">Favoritas (salvas neste navegador)</p>
+        <div id="favs"></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="t5">
+      <div class="sh"><span class="n">05</span><h2 id="t5">Explorador</h2></div>
+      <div class="card">
+        <div class="row ctl" id="ctl">
+          <div class="seg" data-k="who"><button type="button" data-v="0">Primeiro nome</button><button type="button" data-v="1">Sobrenome 1</button><button type="button" data-v="2">Sobrenome 2</button></div>
+          <div class="seg" data-k="mode"><button type="button" data-v="mult">Multiplicadores</button><button type="button" data-v="split">Agrupamentos</button><button type="button" data-v="combo">Combinações</button></div>
+          <select id="exFilter" aria-label="Filtro das candidatas">
+            <option value="all">Todas</option><option value="light">Claras</option><option value="dark">Escuras</option>
+            <option value="white">Texto branco legível (AA)</option><option value="black">Texto preto legível (AA)</option>
+          </select>
+          <select id="exRange" aria-label="Faixa de multiplicadores">
+            <option value="short">Multiplicadores −10 a 30</option><option value="full">Multiplicadores 0 a 255 (todos os inteiros)</option>
+          </select>
+          <label class="tgt">Cor-alvo <input type="color" id="target" value="#3366cc"></label>
+          <button id="tgtOff" type="button">Remover alvo</button>
+        </div>
+        <p class="mu" id="exInfo"></p>
+        <div class="cands" id="cands"></div>
+        <p class="mu tip">Dica: com multiplicadores inteiros a cor se repete a cada 256 (M e M + 256 geram a mesma cor), então a faixa 0 a 255 cobre todas as possibilidades inteiras. Decimais ainda podem render cores diferentes.</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="t6">
+      <div class="sh"><span class="n">06</span><h2 id="t6">Contraste e visão</h2></div>
+      <div class="card"><div id="a11y"></div></div>
+    </section>
+
+    <section aria-labelledby="t7">
+      <div class="sh"><span class="n">07</span><h2 id="t7">Escalas, harmonias e prévia</h2></div>
+      <div class="card">
+        <div id="tones"></div>
+        <p class="mu">Clique em um tom para copiar o HEX. Escalas e harmonias (análogas ±30°, complementar 180°, tríade ±120°) são calculadas em OKLCH.</p>
+      </div>
+      <div class="card">
+        <div class="row ctl"><button id="prevRoles" type="button">Trocar papéis</button><button id="prevMode" type="button">Prévia clara/escura</button></div>
+        <div class="prev" id="prev"></div>
+        <p class="mu" id="prevInfo"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer><p>Todo o cálculo é feito localmente no seu navegador, sem enviar dados. <span id="st"></span></p></footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- Modelos clonados pelo script: um para cada nome (sem duplicar marcação) -->
+<template id="t-in">
+  <article class="card in">
+    <h3></h3>
+    <label>Nome em três grupos (R-G-B)
+      <input class="name" type="text" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="PRI-NO-ME">
+    </label>
+    <p class="groups" aria-hidden="true"></p>
+    <span class="lbl">Multiplicador</span>
+    <div class="step">
+      <button type="button" class="dec" aria-label="Diminuir 1">−</button>
+      <input class="m" type="text" inputmode="decimal" autocomplete="off" placeholder="1" aria-label="Multiplicador">
+      <button type="button" class="inc" aria-label="Aumentar 1">+</button>
+    </div>
+    <div class="quick" role="group" aria-label="Multiplicadores rápidos">
+      <button type="button" data-v="1" aria-pressed="false">× 1</button>
+      <button type="button" data-v="3" aria-pressed="false">× 3</button>
+      <button type="button" data-v="7" aria-pressed="false">× 7</button>
+    </div>
+    <p class="msg" aria-live="polite" hidden></p>
+  </article>
+</template>
+
+<template id="t-out">
+  <article class="card out">
+    <div class="sw"><span class="hex"></span></div>
+    <p class="lbl"></p>
+    <h3 class="nm"></h3>
+    <p class="rgb"></p>
+    <p class="mu"></p>
+    <div class="row">
+      <button type="button" data-k="hex">Copiar HEX</button>
+      <button type="button" data-k="rgb">Copiar RGB</button>
+    </div>
+  </article>
+</template>
+</body>
+</html>

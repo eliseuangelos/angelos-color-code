@@ -219,8 +219,6 @@ function init() {
   });
   $('#copyPal').addEventListener('click', e => copyPalette(e.currentTarget, false));
   $('#exportCss').addEventListener('click', e => copyPalette(e.currentTarget, true));
-  $('#theme').addEventListener('click', toggleTheme);
-  syncThemeButton();
   fillAll(fromHash() || PEOPLE);
   try { wireExtras(); } catch (e) { console.error('[AECC]', e); }
   renderFavs();
@@ -268,7 +266,7 @@ function update(i, withPalette = true) {
   msg.textContent = msgs.join(' '); msg.hidden = !msgs.length;
   nameEl.setAttribute('aria-invalid', String(r.nameErrors.length > 0));
   multEl.setAttribute('aria-invalid', String(!!r.multError));
-  $('.groups', inCard).innerHTML = r.groups ? r.groups.map((g, k) => `<span class="c${'rgb'[k]}">${'RGB'[k]} · ${g}</span>`).join('') : '';
+  $('.groups', inCard).innerHTML = r.groups ? r.groups.map((g, k) => `<span class="t-${'rgb'[k]}">${'RGB'[k]} · ${g}</span>`).join('') : '';
   inCard.querySelectorAll('.quick button').forEach(b => b.setAttribute('aria-pressed', String(r.mult === Number(b.dataset.v))));
 
   // resultado: cor, HEX, RGB e multiplicador
@@ -332,8 +330,9 @@ const FILTERS = {
   black: c => contrast(c, [0, 0, 0]) >= 4.5,       // texto preto legível sobre a cor
 };
 const RANGES = { short: [-10, 30], full: [0, 255] }; // para inteiros, a cor se repete a cada 256
+const SHORT = ['Nome', 'Sobrenome 1', 'Sobrenome 2'];
 const K3 = ['red', 'green', 'blue'], FAV_KEY = 'aecc-fav';
-let shown = [], roleShift = 0, prevDark = false;
+let shown = [], roleShift = null, curShift = 0, prevDark = false; // roleShift null = papéis automáticos
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const names = () => results.map((r, i) => `${PEOPLE[i].title}: ${r.label}`);
 const chip = (hex, label) => `<button type="button" class="chip" data-hex="${hex}" title="${hex}" style="background:${hex};color:${textOn(hexToRgb(hex))}">${label}</button>`;
@@ -348,14 +347,15 @@ function renderExtras(all) {
 function renderExplorer() {
   const r = results[ex.who], box = $('#cands');
   document.querySelectorAll('#ctl .seg button').forEach(b => b.setAttribute('aria-pressed', String(ex[b.parentNode.dataset.k] === b.dataset.v)));
+  $('#exRange').hidden = ex.mode === 'split'; // a faixa só vale para multiplicadores e combinações
   if (!r || !r.groups) { shown = []; box.innerHTML = '<p class="mu">Informe um nome válido (três grupos) para explorar.</p>'; $('#exInfo').textContent = ''; return; }
   const name = r.groups.join('-'), letters = r.groups.join(''), mult = Number.isFinite(r.mult) ? r.mult : 1, splits = allSplits(letters);
   const [lo, hi] = RANGES[ex.range], M = Array.from({ length: hi - lo + 1 }, (_, k) => lo + k), S = {};
   const mk = (label, g, m, on) => { const s = S[g] || (S[g] = g.split('-').map(x => sumGroup(x).sum)), rgb = quickRgb(s, m); return { label, name: g, v: String(m), rgb, hex: rgbToHex(rgb), on }; };
   let opts, what;
-  if (ex.mode === 'mult') { opts = M.map(m => mk('×' + m, name, m, m === r.mult)); what = `Multiplicadores de ${lo} a ${hi} aplicados a ${name}.`; }
+  if (ex.mode === 'mult') { opts = M.map(m => mk('×' + String(m).replace('-', '−'), name, m, m === r.mult)); what = `Multiplicadores de ${lo} a ${hi} aplicados a ${name}.`; }
   else if (ex.mode === 'split') { opts = splits.map(g => mk(g, g, mult, g === name)); what = `Agrupamentos de ${letters} com multiplicador × ${fmt(mult)}.`; }
-  else { opts = splits.length * M.length > 40000 ? [] : splits.flatMap(g => M.map(m => mk(`${g} ×${m}`, g, m, g === name && m === r.mult))); what = `Todas as combinações de agrupamento e multiplicador (${lo} a ${hi}) de ${letters}.`; }
+  else { opts = splits.length * M.length > 40000 ? [] : splits.flatMap(g => M.map(m => mk(`${g} ×${String(m).replace('-', '−')}`, g, m, g === name && m === r.mult))); what = `Todas as combinações de agrupamento e multiplicador (${lo} a ${hi}) de ${letters}.`; }
   const list = opts.filter(o => FILTERS[ex.filter](o.rgb));
   if (ex.target) { const t = hexToRgb(ex.target); list.forEach(o => { o.d = labDist(o.rgb, t); }); list.sort((a, b) => a.d - b.d); }
   shown = list.slice(0, 120);
@@ -370,14 +370,14 @@ function renderA11y(all) {
   if (!all) { box.innerHTML = '<p class="mu">Corrija os nomes para ver contraste e simulação de daltonismo.</p>'; return; }
   const W = [255, 255, 255], K = [0, 0, 0], cs = results.map(r => r.rgb), pairs = [[0, 1], [0, 2], [1, 2]];
   const badge = c => `<b class="bd ${c >= 4.5 ? 'ok' : c >= 3 ? 'mid' : 'no'}">${c.toFixed(2)}:1 · ${wcag(c)}</b>`;
-  const rows = cs.map((c, i) => `<tr><th><i style="background:${results[i].hex}"></i>${PEOPLE[i].title}</th><td>${badge(contrast(c, W))}</td><td>${badge(contrast(c, K))}</td></tr>`).join('');
-  const prs = pairs.map(([a, b]) => `<tr><th>${PEOPLE[a].title} × ${PEOPLE[b].title}</th><td colspan="2">${badge(contrast(cs[a], cs[b]))}</td></tr>`).join('');
+  const rows = cs.map((c, i) => `<tr><th><i style="background:${results[i].hex}"></i>${SHORT[i]}</th><td data-l="Texto branco">${badge(contrast(c, W))}</td><td data-l="Texto preto">${badge(contrast(c, K))}</td></tr>`).join('');
+  const prs = pairs.map(([a, b]) => `<tr><th>${SHORT[a]} × ${SHORT[b]}</th><td colspan="2">${badge(contrast(cs[a], cs[b]))}</td></tr>`).join('');
   const sims = Object.entries(CB).map(([n, M]) => {
     const s = cs.map(c => simulate(c, M));
     const d = Math.min(...pairs.map(([a, b]) => Math.hypot(...s[a].map((v, k) => v - s[b][k]))));
-    return `<div class="cb"><span>${n}</span><div class="mini">${s.map(x => `<i style="background:${rgbToHex(x)}" title="${rgbToHex(x)}"></i>`).join('')}</div><em class="${d < 40 ? 'no' : ''}">${d < 40 ? 'podem se confundir' : 'distinguíveis'}</em></div>`;
+    return `<div class="sim"><span>${n}</span><div class="mini">${s.map(x => `<i style="background:${rgbToHex(x)}" title="${rgbToHex(x)}"></i>`).join('')}</div><em class="${d < 40 ? 'no' : ''}">${d < 40 ? 'podem se confundir' : 'distinguíveis'}</em></div>`;
   }).join('');
-  box.innerHTML = `<div class="scroll"><table><thead><tr><th></th><th>Texto branco sobre a cor</th><th>Texto preto sobre a cor</th></tr></thead><tbody>${rows}<tr><th colspan="3" class="sec">Contraste entre as cores</th></tr>${prs}</tbody></table></div><div class="cbs">${sims}</div><p class="mu">Limites WCAG: 4,5:1 (AA), 7:1 (AAA) e 3:1 (AA para texto grande e componentes). A simulação de daltonismo é aproximada.</p>`;
+  box.innerHTML = `<div class="scroll"><table><thead><tr><th></th><th>Texto branco</th><th>Texto preto</th></tr></thead><tbody>${rows}<tr><th colspan="3" class="sec">Contraste entre as cores</th></tr>${prs}</tbody></table></div><div class="cbs">${sims}</div><p class="mu">As colunas mostram o contraste de texto branco ou preto sobre cada cor. Limites WCAG: 4,5:1 (AA), 7:1 (AAA) e 3:1 (AA para texto grande e componentes). A simulação de daltonismo é aproximada.</p>`;
 }
 
 /** Escalas de tons e harmonias de cada cor-semente (clique copia o HEX). */
@@ -393,8 +393,11 @@ function renderTones(all) {
 function renderPreview(all) {
   const box = $('#prev'), info = $('#prevInfo');
   if (!all) { box.innerHTML = ''; box.style.cssText = ''; info.textContent = 'Corrija os nomes para ver a prévia.'; return; }
-  const [bg, pr, ac] = [0, 1, 2].map(k => (k + roleShift) % 3);
   const tone = (i, step) => scale(results[i].rgb)[STEPS.indexOf(step)];
+  const link = k => contrast(results[(k + 2) % 3].rgb, hexToRgb(tone(k, prevDark ? 900 : 50)));
+  const shift = roleShift === null ? [0, 1, 2].sort((a, b) => link(b) - link(a))[0] : roleShift; // automático: melhor contraste do link
+  curShift = shift;
+  const [bg, pr, ac] = [0, 1, 2].map(k => (k + shift) % 3);
   const surface = tone(bg, prevDark ? 900 : 50), text = tone(bg, prevDark ? 50 : 900), onPr = textOn(results[pr].rgb);
   box.style.cssText = `background:${surface};color:${text}`;
   box.innerHTML = `<h3>Título de exemplo</h3><p>Texto de apoio sobre a superfície derivada da cor de fundo.</p><div class="row"><span class="pbtn" style="background:${results[pr].hex};color:${onPr}">Botão primário</span><span class="plink" style="color:${results[ac].hex}">Link de destaque</span></div>`;
@@ -501,13 +504,13 @@ function wireExtras() {
   $('#target').addEventListener('input', e => { ex.target = e.target.value; renderExplorer(); });
   $('#tgtOff').addEventListener('click', () => { ex.target = null; renderExplorer(); });
   $('#favs').addEventListener('click', onFavClick);
-  $('#prevRoles').addEventListener('click', () => { roleShift = (roleShift + 1) % 3; renderPreview(results.every(r => r.ok)); });
-  $('#prevMode').addEventListener('click', () => { prevDark = !prevDark; renderPreview(results.every(r => r.ok)); });
+  $('#prevRoles').addEventListener('click', () => { roleShift = (curShift + 1) % 3; renderPreview(results.every(r => r.ok)); });
+  $('#prevMode').addEventListener('click', e => { prevDark = !prevDark; e.currentTarget.setAttribute('aria-pressed', String(prevDark)); renderPreview(results.every(r => r.ok)); });
   document.addEventListener('click', e => { const c = e.target.closest('[data-hex]'); if (c) copy(c.dataset.hex, null, `HEX ${c.dataset.hex} copiado.`); });
   window.addEventListener('hashchange', () => { const h = fromHash(); if (h) fillAll(h); });
 }
 
-/* ───────── utilidades: cópia, aviso e tema ───────── */
+/* ───────── utilidades: cópia e aviso ───────── */
 async function copy(text, btn, okMsg) {
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; }
@@ -531,19 +534,6 @@ function toast(msg, err = false) {
   const t = $('#toast');
   t.textContent = msg; t.classList.toggle('err', err); t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
-}
-
-function syncThemeButton() {
-  const dark = document.documentElement.dataset.theme === 'dark', b = $('#theme');
-  b.textContent = dark ? '☀ Tema claro' : '☾ Tema escuro';
-  b.setAttribute('aria-label', dark ? 'Ativar tema claro' : 'Ativar tema escuro');
-}
-
-function toggleTheme() {
-  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem('aecc-theme', next); } catch (_) { /* armazenamento indisponível */ }
-  syncThemeButton();
 }
 
 /* ───────── inicialização e exportação ───────── */

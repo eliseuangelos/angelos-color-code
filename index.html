@@ -1,26 +1,38 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="dark">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AECC — Angelos Color Code</title>
 <meta name="description" content="AECC — Mathematical Color Identity Generator. Transforme seu nome em uma assinatura cromática matemática.">
-<script>/* aplica o tema salvo antes da renderização (evita flash) */
-try{document.documentElement.dataset.theme=localStorage.getItem('aecc-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 <script src="script.js" defer></script>
 </head>
 <body>
+<header class="top">
+  <div class="topin">
+    <a class="brand" href="#"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><b>AECC</b><span>Angelos Color Code</span></a>
+    <nav aria-label="Seções">
+      <a href="#t1">Identidade</a><a href="#t2">Resultados</a><a href="#t3">Cálculo</a><a href="#t4">Paleta</a><a href="#t5">Explorador</a><a href="#t6">Contraste</a><a href="#t7">Escalas</a>
+    </nav>
+  </div>
+</header>
 <div class="wrap">
 
-  <header class="hero">
-    <button id="theme" type="button"></button>
-    <h1 class="grad">AECC</h1>
-    <p class="full">ANGELOS COLOR CODE</p>
-    <p class="sub">Mathematical Color Identity Generator</p>
-    <p class="lead">Transforme seu nome em uma assinatura cromática matemática.</p>
-    <p class="how">Cada letra vale sua posição no alfabeto (A = 1 … Z = 26). Divida cada nome em três grupos, <b class="cr">R</b>-<b class="cg">G</b>-<b class="cb">B</b>, some as letras, multiplique e normalize para 0–255.</p>
-  </header>
+  <section class="hero">
+    <div>
+      <h1>AECC <span>ANGELOS COLOR CODE</span></h1>
+      <p class="sub">Mathematical Color Identity Generator</p>
+      <p class="lead">Transforme seu nome em uma assinatura cromática matemática.</p>
+      <p class="how">Cada nome vira uma cor própria e reproduzível: as letras valem sua posição no alfabeto e o resultado de cada grupo é normalizado para o intervalo 0–255 do RGB.</p>
+    </div>
+    <ol class="steps">
+      <li><b>1</b><span>Divida o nome em três grupos separados por hífen: <span class="nw"><i class="t-r">R</i>-<i class="t-g">G</i>-<i class="t-b">B</i></span>.</span></li>
+      <li><b>2</b><span>Some as letras de cada grupo (A = 1 … Z = 26).</span></li>
+      <li><b>3</b><span>Multiplique a soma pelo número que você escolher.</span></li>
+      <li><b>4</b><span>Normalize com módulo 256 e obtenha o HEX de cada canal.</span></li>
+    </ol>
+  </section>
 
   <main>
     <section aria-labelledby="t1">
@@ -47,16 +59,16 @@ try{document.documentElement.dataset.theme=localStorage.getItem('aecc-theme')||(
         <div class="bar" id="bar"></div>
         <div class="blend" id="blend"></div>
         <ul class="legend" id="legend"></ul>
-        <div class="row">
-          <button id="copyPal" class="primary" type="button">Copiar paleta</button>
-          <select id="fmt" aria-label="Formato de exportação">
-            <option value="css">CSS (variáveis)</option><option value="scales">CSS + escalas</option><option value="hsl">CSS em HSL</option>
-            <option value="oklch">CSS em OKLCH</option><option value="tailwind">Tailwind</option><option value="scss">SCSS</option><option value="json">JSON</option><option value="cmyk">CMYK (impressão, aprox.)</option>
-          </select>
-          <button id="exportCss" type="button">Exportar</button>
-          <button id="share" type="button">Copiar link</button>
-          <button id="saveFav" type="button">Salvar favorita</button>
-          <button id="png" type="button">Baixar cartão PNG</button>
+        <div class="toolbar">
+          <div class="grp"><button id="copyPal" class="primary" type="button">Copiar paleta</button></div>
+          <div class="grp">
+            <select id="fmt" aria-label="Formato de exportação">
+              <option value="css">CSS (variáveis)</option><option value="scales">CSS + escalas</option><option value="hsl">CSS em HSL</option>
+              <option value="oklch">CSS em OKLCH</option><option value="tailwind">Tailwind</option><option value="scss">SCSS</option><option value="json">JSON</option><option value="cmyk">CMYK (impressão, aprox.)</option>
+            </select>
+            <button id="exportCss" type="button">Exportar</button>
+          </div>
+          <div class="grp"><button id="share" type="button">Copiar link</button><button id="saveFav" type="button">Salvar favorita</button><button id="png" type="button">Baixar cartão PNG</button></div>
         </div>
         <pre class="code" id="css" aria-label="Exportação da paleta"></pre>
         <p class="lbl favlbl">Favoritas (salvas neste navegador)</p>
@@ -98,7 +110,7 @@ try{document.documentElement.dataset.theme=localStorage.getItem('aecc-theme')||(
         <p class="mu">Clique em um tom para copiar o HEX. Escalas e harmonias (análogas ±30°, complementar 180°, tríade ±120°) são calculadas em OKLCH.</p>
       </div>
       <div class="card">
-        <div class="row ctl"><button id="prevRoles" type="button">Trocar papéis</button><button id="prevMode" type="button">Prévia clara/escura</button></div>
+        <div class="row ctl"><button id="prevRoles" type="button">Trocar papéis</button><button id="prevMode" type="button" aria-pressed="false">Fundo escuro</button></div>
         <div class="prev" id="prev"></div>
         <p class="mu" id="prevInfo"></p>
       </div>

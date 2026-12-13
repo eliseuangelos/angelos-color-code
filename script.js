@@ -142,6 +142,53 @@ function allSplits(letters) {
   return out;
 }
 
+/* ───────── 1c. FORMATOS DE COR E GRADIENTES (puros) ───────── */
+const round = (n, d = 0) => { const k = 10 ** d; return Math.round(n * k) / k; };
+const rgbToHsv = rgb => { const mx = Math.max(...rgb) / 255, mn = Math.min(...rgb) / 255; return [rgbToHsl(rgb)[0], mx ? (mx - mn) / mx * 100 : 0, mx * 100]; };
+const xyz = rgb => { const [R, G, B] = rgb.map(lin); return [0.4123907993 * R + 0.3575843394 * G + 0.1804807884 * B, 0.2126390059 * R + 0.7151686788 * G + 0.0721923154 * B, 0.0193308187 * R + 0.1191947798 * G + 0.9505321522 * B]; };
+/** CIE L*a*b* (ilum. D50, como no lab() do CSS). */
+function cieLab(rgb) {
+  const [X, Y, Z] = xyz(rgb);
+  const x = 1.0479297925 * X + 0.0229468706 * Y - 0.0501922663 * Z, y = 0.0296278088 * X + 0.9904344268 * Y - 0.0170737991 * Z, z = -0.0092430406 * X + 0.0150551915 * Y + 0.7518742814 * Z;
+  const f = t => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116), fx = f(x / 0.9642956764), fy = f(y), fz = f(z / 0.8251046025);
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+/** Todas as representações de uma cor, agrupadas: [[grupo, [[rótulo, valor], …]], …]. */
+function formatsOf(rgb, a = 1) {
+  const [r, g, b] = rgb, hex = rgbToHex(rgb), nn = hex.slice(1), al = round(a, 2), A = toHex2(Math.round(a * 255));
+  const [h, s, l] = rgbToHsl(rgb).map(v => round(v)), [vh, vs, vv] = rgbToHsv(rgb).map(v => round(v));
+  const w = round(Math.min(r, g, b) / 2.55), bk = round(100 - Math.max(r, g, b) / 2.55);
+  const [L, C, H] = oklch(rgb), [ol, oa, ob] = lab(rgb), [X, Y, Z] = xyz(rgb), [cl, ca, cb] = cieLab(rgb);
+  const cc = Math.hypot(ca, cb), ch = (Math.atan2(cb, ca) * 180 / Math.PI + 360) % 360, k = cmyk(rgb);
+  const pc = v => round(v / 2.55, 1), f3 = v => round(v / 255, 3);
+  return [
+    ['Web (CSS)', [
+      ['HEX', hex], ['HEX com alpha', hex + A],
+      ['RGB', `rgb(${r}, ${g}, ${b})`], ['RGBA', `rgba(${r}, ${g}, ${b}, ${al})`], ['RGB moderno', `rgb(${r} ${g} ${b} / ${round(a * 100)}%)`],
+      ['HSL', `hsl(${h}, ${s}%, ${l}%)`], ['HSLA', `hsla(${h}, ${s}%, ${l}%, ${al})`], ['HWB', `hwb(${h} ${w}% ${bk}%)`],
+      ['LAB', `lab(${round(cl, 2)}% ${round(ca, 2)} ${round(cb, 2)})`], ['LCH', `lch(${round(cl, 2)}% ${round(cc, 2)} ${round(ch, 2)})`],
+      ['OKLAB', `oklab(${round(ol * 100, 2)}% ${round(oa, 4)} ${round(ob, 4)})`], ['OKLCH', `oklch(${round(L * 100, 2)}% ${round(C, 4)} ${round(H, 2)})`],
+      ['color(srgb)', `color(srgb ${f3(r)} ${f3(g)} ${f3(b)})`], ['XYZ (D65)', `color(xyz-d65 ${round(X, 4)} ${round(Y, 4)} ${round(Z, 4)})`],
+    ]],
+    ['Design', [['RGB em %', `rgb(${pc(r)}%, ${pc(g)}%, ${pc(b)}%)`], ['HSV / HSB', `hsv(${vh}, ${vs}%, ${vv}%)`], ['CMYK (aprox.)', `cmyk(${k[0]}%, ${k[1]}%, ${k[2]}%, ${k[3]}%)`]]],
+    ['Código', [
+      ['Inteiro', String((r << 16) | (g << 8) | b)], ['Hex 0x', '0x' + nn], ['Android / Kotlin', `Color.parseColor("${hex}")`], ['Flutter / Compose', `Color(0x${A}${nn})`],
+      ['Swift UIColor', `UIColor(red: ${f3(r)}, green: ${f3(g)}, blue: ${f3(b)}, alpha: ${al})`], ['SwiftUI', `Color(red: ${f3(r)}, green: ${f3(g)}, blue: ${f3(b)}, opacity: ${al})`],
+    ]],
+  ];
+}
+/** CSS do gradiente: { plain (sRGB), value (com interpolação escolhida), decl (declarações com fallback) }. */
+function gradientCss(G) {
+  const sorted = [...G.stops].sort((x, y) => x.pos - y.pos);
+  const st = sorted.map(x => `${x.hex} ${round(x.pos, 1)}%`).join(', ');
+  const head = G.type === 'linear' ? `${G.angle}deg` : G.type === 'radial' ? `${G.shape} at center` : `from ${G.angle}deg at center`;
+  const mk = sp => `${G.type}-gradient(${[sp, head].filter(Boolean).join(' ')}, ${st})`;
+  const plain = mk(''), value = G.space === 'srgb' ? plain : mk('in ' + G.space);
+  const lines = [`background: ${sorted[0].hex}; /* cor sólida de fallback */`, `background: ${plain};`];
+  if (value !== plain) lines.push(`background: ${value}; /* interpolação em ${G.space.toUpperCase()} (navegadores modernos) */`);
+  return { plain, value, decl: lines.join('\n') };
+}
+
 /* ───────── 3. AUTOTESTE (executa de verdade no carregamento) ───────── */
 function selfTest() {
   // [nome, multiplicador, RGB esperado, HEX esperado, bruto esperado (opcional)]
@@ -175,6 +222,8 @@ function selfTest() {
     ['CMYK', cmyk([255, 0, 0]).join() === '0,100,100,0' && cmyk([0, 0, 0]).join() === '0,0,0,100' && cmyk([255, 255, 255]).join() === '0,0,0,0'],
     ['distância OKLab', labDist([9, 9, 9], [9, 9, 9]) < 1e-9 && labDist([0, 0, 0], [255, 255, 255]) > 0.9 && nearness(0.01) === 'quase idêntica'],
     ['varredura rápida = cálculo completo', quickRgb([43, 29, 18], 7).join() === computeColor('PRI-NO-ME', '7').rgb.join() && quickRgb([34, 25, 47], -2.5).join() === computeColor('SO-BRE-NOME', '-2,5').rgb.join()],
+    ['formatos de cor', (() => { const f = Object.fromEntries(formatsOf([255, 0, 0], 1).flatMap(g => g[1])); return f.HSL === 'hsl(0, 100%, 50%)' && f.HWB === 'hwb(0 0% 0%)' && f.OKLCH === 'oklch(62.8% 0.2577 29.23)' && f.LAB.startsWith('lab(54.29% 80.8') && f['HEX com alpha'] === '#FF0000FF' && f['Inteiro'] === '16711680' && f['CMYK (aprox.)'] === 'cmyk(0%, 100%, 100%, 0%)'; })()],
+    ['gradiente CSS', gradientCss({ type: 'linear', angle: 90, shape: 'circle', space: 'srgb', stops: [{ hex: '#D3304A', pos: 100 }, { hex: '#2446C4', pos: 0 }] }).plain === 'linear-gradient(90deg, #2446C4 0%, #D3304A 100%)'],
     ['inteiros se repetem a cada 256', computeColor('SO-BRE-NOME', '5').hex === computeColor('SO-BRE-NOME', '261').hex && computeColor('SO-BRE-NOME', '-251').hex === computeColor('SO-BRE-NOME', '5').hex],
   ];
   extra.forEach(([n, ok]) => { if (!ok) failed.push(n); });
@@ -192,7 +241,7 @@ let toastTimer;
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const fmt = n => String(n === 0 ? 0 : n).replace('.', ','); // pt-BR; evita "-0"
-const textOn = ([r, g, b]) => (0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#10131a' : '#ffffff');
+const textOn = rgb => (contrast(rgb, [255, 255, 255]) >= contrast(rgb, [16, 19, 26]) ? '#ffffff' : '#10131a'); // a de maior contraste
 const cssVars = (hexes, names) => ':root {\n' + ['red', 'green', 'blue'].map((k, i) => `  --aecc-${k}: ${hexes[i]}; /* ${names[i]} */`).join('\n') + '\n}';
 const paletteCss = () => exportAs($('#fmt').value);
 
@@ -221,6 +270,7 @@ function init() {
   $('#exportCss').addEventListener('click', e => copyPalette(e.currentTarget, true));
   fillAll(fromHash() || PEOPLE);
   try { wireExtras(); } catch (e) { console.error('[AECC]', e); }
+  try { wireTools(); } catch (e) { console.error('[AECC]', e); }
   renderFavs();
 
   const t = selfTest();
@@ -253,6 +303,7 @@ function onCopyClick(e, i) {
   if (!b || !r.ok) return;
   if (b.dataset.k === 'hex') copy(r.hex, b, `HEX ${r.hex} copiado.`);
   if (b.dataset.k === 'rgb') copy(`rgb(${r.rgb.join(', ')})`, b, 'RGB copiado.');
+  if (b.dataset.k === 'pick') { setPicker(r.rgb, 1); showTab('picker'); }
 }
 
 /** Recalcula um único nome e atualiza seus três painéis (entrada, resultado, memória). */
@@ -272,7 +323,7 @@ function update(i, withPalette = true) {
   // resultado: cor, HEX, RGB e multiplicador
   const sw = $('.sw', outCard);
   outCard.classList.toggle('off', !r.ok);
-  outCard.querySelectorAll('.row button').forEach(b => { b.disabled = !r.ok; });
+  outCard.querySelectorAll('button').forEach(b => { b.disabled = !r.ok; });
   if (r.ok) {
     outCard.style.setProperty('--c', r.hex); outCard.style.setProperty('--on', textOn(r.rgb));
     sw.classList.remove('pop'); void sw.offsetWidth; sw.classList.add('pop'); // reinicia a animação
@@ -510,6 +561,151 @@ function wireExtras() {
   window.addEventListener('hashchange', () => { const h = fromHash(); if (h) fillAll(h); });
 }
 
+/* ───────── 5. FERRAMENTAS: seletor de cor, biblioteca e gradientes ───────── */
+const PK = { rgb: [36, 70, 196], a: 1 };
+const GR = { type: 'linear', angle: 90, shape: 'circle', space: 'srgb', stops: [{ hex: '#2446C4', pos: 0 }, { hex: '#D3304A', pos: 100 }] };
+const MODELS = { 'Pôr do sol': ['#FF512F', '#F09819', '#DD2476'], Oceano: ['#2193B0', '#6DD5ED'], Aurora: ['#00C9FF', '#92FE9D'], Violeta: ['#667EEA', '#764BA2'], Grafite: ['#232526', '#414345'] };
+const LIB_KEY = 'aecc-lib';
+
+function showTab(name) {
+  document.querySelectorAll('.tool').forEach(t => { t.hidden = t.id !== 'tool-' + name; });
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-current', String(b.dataset.tab === name)));
+  window.scrollTo(0, 0);
+}
+
+/** Lê qualquer cor CSS (HEX, rgb(), hsl(), oklch(), nomes…) usando o próprio navegador. */
+function parseColor(text) {
+  const g = parseColor.g || (parseColor.g = document.createElement('canvas').getContext('2d', { willReadFrequently: true }));
+  const probe = sentinel => { g.fillStyle = sentinel; g.fillStyle = text; return g.fillStyle; };
+  const v = probe('#010203');
+  if (!text.trim() || v !== probe('#040506')) return null; // texto inválido
+  let m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(v);
+  if (m) return { rgb: m.slice(1).map(x => parseInt(x, 16)), a: 1 };
+  m = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(v);
+  if (m) return { rgb: m.slice(1, 4).map(Number), a: Number(m[4]) };
+  g.clearRect(0, 0, 1, 1); g.fillStyle = v; g.fillRect(0, 0, 1, 1); // formatos modernos (lab, oklch…)
+  const d = g.getImageData(0, 0, 1, 1).data;
+  return { rgb: [d[0], d[1], d[2]], a: d[3] / 255 };
+}
+
+/** Atualiza o seletor; `src` evita sobrescrever o controle que o usuário está usando. */
+function setPicker(rgb, a = PK.a, src = '') {
+  PK.rgb = rgb; PK.a = a;
+  const hex = rgbToHex(rgb), [h, s, l] = rgbToHsl(rgb).map(v => round(v)), pct = round(a * 100);
+  if (src !== 'native') $('#pkColor').value = hex.toLowerCase();
+  if (src !== 'text') { $('#pkText').value = a < 1 ? hex + toHex2(Math.round(a * 255)) : hex; $('#pkText').setAttribute('aria-invalid', 'false'); $('#pkErr').hidden = true; }
+  if (src !== 'hsl') { $('#pkH').value = h; $('#pkS').value = s; $('#pkL').value = l; }
+  $('#pkA').value = pct;
+  $('#pkHv').textContent = $('#pkH').value + '°'; $('#pkSv').textContent = $('#pkS').value + '%';
+  $('#pkLv').textContent = $('#pkL').value + '%'; $('#pkAv').textContent = pct + '%';
+  const prev = $('#pkPrev'), c1 = contrast(rgb, [255, 255, 255]), c2 = contrast(rgb, [0, 0, 0]);
+  prev.style.setProperty('--pc', `rgba(${rgb.join(',')},${a})`); prev.style.color = textOn(rgb);
+  $('#pkInfo').textContent = `Contraste: texto branco ${c1.toFixed(2)}:1 (${wcag(c1)}) · texto preto ${c2.toFixed(2)}:1 (${wcag(c2)})`;
+  $('#pkFormats').innerHTML = formatsOf(rgb, a).map(([grp, items]) => `<h3 class="fg">${grp}</h3><div class="flist">${items.map(([k, v]) => `<button type="button" class="frow" data-copy="${esc(v)}" data-l="${k}"><span>${k}</span><code>${esc(v)}</code></button>`).join('')}</div>`).join('');
+}
+
+/** Biblioteca de cores (localStorage). */
+const loadLib = () => { try { const l = JSON.parse(localStorage.getItem(LIB_KEY)); return Array.isArray(l) ? l.filter(x => /^#[0-9A-F]{6}$/i.test(x)) : []; } catch (_) { return []; } };
+function storeLib(l) {
+  try { localStorage.setItem(LIB_KEY, JSON.stringify(l)); } catch (_) { toast('Não foi possível salvar neste navegador.', true); }
+  renderLib();
+}
+function renderLib() {
+  $('#lib').innerHTML = loadLib().map((h, i) => `<div class="fav"><button type="button" data-lib="${i}" title="Carregar ${h}"><i style="background:${h}"></i>${h}</button><button type="button" data-ldel="${i}" aria-label="Remover ${h}">×</button></div>`).join('') || '<p class="mu">Nenhuma cor salva ainda. Use "Salvar na biblioteca" no seletor.</p>';
+}
+
+/** Gradientes: lista de cores, prévia e CSS. */
+function renderStops() {
+  $('#gStops').innerHTML = GR.stops.map((x, i) => `<div class="stop"><input type="color" value="${x.hex.toLowerCase()}" data-i="${i}" aria-label="Cor ${i + 1}"><input type="range" min="0" max="100" value="${x.pos}" data-i="${i}" aria-label="Posição da cor ${i + 1}"><output>${x.pos}%</output><button type="button" data-del="${i}" aria-label="Remover cor ${i + 1}"${GR.stops.length <= 2 ? ' disabled' : ''}>×</button></div>`).join('');
+  renderGradient();
+}
+function renderGradient() {
+  const { plain, value, decl } = gradientCss(GR), pv = $('#gPrev');
+  pv.style.background = plain; pv.style.background = value; // se o navegador não entender "in oklab", mantém o sRGB
+  $('#gCss').textContent = decl;
+  $('#gAngleRow').hidden = GR.type === 'radial'; $('#gShape').hidden = GR.type !== 'radial';
+  $('#gAngleV').textContent = GR.angle + '°';
+  document.querySelectorAll('#gType button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === GR.type)));
+}
+const setStops = hexes => { GR.stops = hexes.map((hex, i) => ({ hex, pos: Math.round(i * 100 / (hexes.length - 1)) })); renderStops(); };
+function addStop(hex) {
+  if (GR.stops.length >= 8) return toast('O limite é de 8 cores.', true);
+  const s = [...GR.stops].sort((x, y) => x.pos - y.pos);
+  let gap = -1, pos = 50, from = s[0].hex, to = s[s.length - 1].hex;
+  for (let i = 0; i < s.length - 1; i++) if (s[i + 1].pos - s[i].pos > gap) { gap = s[i + 1].pos - s[i].pos; pos = (s[i].pos + s[i + 1].pos) / 2; from = s[i].hex; to = s[i + 1].hex; }
+  const mix = hexToRgb(from).map((v, k) => Math.round((v + hexToRgb(to)[k]) / 2));
+  GR.stops.push({ hex: hex || rgbToHex(mix), pos: Math.round(pos) });
+  renderStops();
+}
+
+function wireTools() {
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  document.addEventListener('click', e => { // qualquer linha de formato copia o seu valor
+    const r = e.target.closest('[data-copy]');
+    if (!r) return;
+    copy(r.dataset.copy, null, `${r.dataset.l} copiado.`);
+    r.classList.add('copied'); setTimeout(() => r.classList.remove('copied'), 900);
+  });
+
+  // seletor de cor
+  $('#pkColor').addEventListener('input', e => setPicker(hexToRgb(e.target.value), PK.a, 'native'));
+  $('#pkText').addEventListener('input', e => {
+    let t = e.target.value.trim();
+    if (/^[0-9a-f]{3,8}$/i.test(t)) t = '#' + t;
+    const c = t && parseColor(t);
+    e.target.setAttribute('aria-invalid', String(!c && !!t)); $('#pkErr').hidden = !!c || !t;
+    if (c) setPicker(c.rgb, c.a, 'text');
+  });
+  ['#pkH', '#pkS', '#pkL'].forEach(id => $(id).addEventListener('input', () => setPicker(hslToRgb([+$('#pkH').value, +$('#pkS').value, +$('#pkL').value]), PK.a, 'hsl')));
+  $('#pkA').addEventListener('input', e => setPicker(PK.rgb, e.target.value / 100, 'alpha'));
+  $('#pkEye').hidden = !('EyeDropper' in window);
+  $('#pkEye').addEventListener('click', async () => { try { const c = parseColor((await new EyeDropper().open()).sRGBHex); if (c) setPicker(c.rgb, 1); } catch (_) { /* captura cancelada */ } });
+  $('#pkAll').addEventListener('click', e => copy(formatsOf(PK.rgb, PK.a).flatMap(g => g[1]).map(([k, v]) => `${k}: ${v}`).join('\n'), e.currentTarget, 'Todos os formatos copiados.'));
+  $('#pkSave').addEventListener('click', () => {
+    const h = rgbToHex(PK.rgb), l = loadLib();
+    if (l.includes(h)) return toast('Esta cor já está na biblioteca.');
+    storeLib([h, ...l].slice(0, 48)); toast('Cor salva na biblioteca.');
+  });
+  $('#pkToGrad').addEventListener('click', () => { addStop(rgbToHex(PK.rgb)); toast('Cor adicionada ao gradiente.'); });
+  $('#lib').addEventListener('click', e => {
+    const b = e.target.closest('button'), l = loadLib();
+    if (!b) return;
+    if (b.dataset.lib && l[b.dataset.lib]) setPicker(hexToRgb(l[b.dataset.lib]), 1);
+    if (b.dataset.ldel) storeLib(l.filter((_, i) => i !== Number(b.dataset.ldel)));
+  });
+  $('#libCss').addEventListener('click', e => {
+    const l = loadLib();
+    if (!l.length) return toast('A biblioteca está vazia.', true);
+    copy(':root {\n' + l.map((h, i) => `  --cor-${i + 1}: ${h};`).join('\n') + '\n}', e.currentTarget, 'CSS da biblioteca copiado.');
+  });
+
+  // gradientes
+  $('#gType').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { GR.type = b.dataset.v; renderGradient(); } });
+  $('#gShape').addEventListener('change', e => { GR.shape = e.target.value; renderGradient(); });
+  $('#gSpace').addEventListener('change', e => { GR.space = e.target.value; renderGradient(); });
+  $('#gAngle').addEventListener('input', e => { GR.angle = Number(e.target.value); renderGradient(); });
+  $('#gStops').addEventListener('input', e => {
+    const x = GR.stops[Number(e.target.dataset.i)];
+    if (!x) return;
+    if (e.target.type === 'color') x.hex = e.target.value.toUpperCase();
+    else { x.pos = Number(e.target.value); e.target.nextElementSibling.textContent = x.pos + '%'; }
+    renderGradient();
+  });
+  $('#gStops').addEventListener('click', e => {
+    const b = e.target.closest('[data-del]');
+    if (b && GR.stops.length > 2) { GR.stops.splice(Number(b.dataset.del), 1); renderStops(); }
+  });
+  $('#gAdd').addEventListener('click', () => addStop());
+  $('#gRev').addEventListener('click', () => { GR.stops.forEach(x => { x.pos = 100 - x.pos; }); renderStops(); });
+  $('#gAecc').addEventListener('click', () => { if (!results.every(r => r.ok)) return toast('Corrija os três nomes na aba Assinatura.', true); setStops(results.map(r => r.hex)); });
+  $('#gPresets').innerHTML = Object.entries(MODELS).map(([n, h]) => `<button type="button" class="preset" data-m="${n}" style="background:linear-gradient(90deg,${h.join(',')})">${n}</button>`).join('');
+  $('#gPresets').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setStops(MODELS[b.dataset.m]); });
+  $('#gCopyDecl').addEventListener('click', e => copy(gradientCss(GR).decl, e.currentTarget, 'CSS do gradiente copiado.'));
+  $('#gCopyVal').addEventListener('click', e => copy(gradientCss(GR).value, e.currentTarget, 'Valor do gradiente copiado.'));
+
+  setPicker(PK.rgb, 1); renderLib(); renderStops();
+}
+
 /* ───────── utilidades: cópia e aviso ───────── */
 async function copy(text, btn, okMsg) {
   let ok = false;
@@ -537,7 +733,7 @@ function toast(msg, err = false) {
 }
 
 /* ───────── inicialização e exportação ───────── */
-const API = { normalizeName, parseGroups, parseMultiplier, computeColor, normalizeChannel, rgbToHex, selfTest, contrast, luminance, rgbToHsl, hslToRgb, scale, oklch, simulate, CB, allSplits, hexToRgb, oklchToRgb, cmyk, labDist, quickRgb, nearness };
+const API = { normalizeName, parseGroups, parseMultiplier, computeColor, normalizeChannel, rgbToHex, selfTest, contrast, luminance, rgbToHsl, hslToRgb, scale, oklch, simulate, CB, allSplits, hexToRgb, oklchToRgb, cmyk, labDist, quickRgb, nearness, formatsOf, gradientCss, cieLab, rgbToHsv, xyz };
 if (typeof module !== 'undefined') module.exports = API;      // testes em Node
 else {
   window.AECC = API;                                          // console: AECC.selfTest()

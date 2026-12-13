@@ -12,13 +12,14 @@
 <header class="top">
   <div class="topin">
     <a class="brand" href="#"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><b>AECC</b><span>Angelos Color Code</span></a>
-    <nav aria-label="Seções">
-      <a href="#t1">Identidade</a><a href="#t2">Resultados</a><a href="#t3">Cálculo</a><a href="#t4">Paleta</a><a href="#t5">Explorador</a><a href="#t6">Contraste</a><a href="#t7">Escalas</a>
+    <nav class="tabs" aria-label="Ferramentas">
+      <button type="button" data-tab="aecc" aria-current="true">Assinatura</button><button type="button" data-tab="picker" aria-current="false">Seletor</button><button type="button" data-tab="grad" aria-current="false">Gradientes</button>
     </nav>
   </div>
 </header>
 <div class="wrap">
 
+  <div class="tool" id="tool-aecc">
   <section class="hero">
     <div>
       <h1>AECC <span>ANGELOS COLOR CODE</span></h1>
@@ -33,6 +34,9 @@
       <li><b>4</b><span>Normalize com módulo 256 e obtenha o HEX de cada canal.</span></li>
     </ol>
   </section>
+  <nav class="subnav" aria-label="Seções">
+      <a href="#t1">Identidade</a><a href="#t2">Resultados</a><a href="#t3">Cálculo</a><a href="#t4">Paleta</a><a href="#t5">Explorador</a><a href="#t6">Contraste</a><a href="#t7">Escalas</a>
+    </nav>
 
   <main>
     <section aria-labelledby="t1">
@@ -116,6 +120,58 @@
       </div>
     </section>
   </main>
+  </div>
+
+  <div class="tool" id="tool-picker" hidden>
+    <div class="intro"><h1>Seletor de cor</h1><p class="mu">Escolha, cole ou capture uma cor e copie a conversão para o formato que você precisar.</p></div>
+    <div class="pick">
+      <div class="card">
+        <div class="pk-prev" id="pkPrev"><span>Aa</span></div>
+        <div class="pk-ctl">
+          <input type="color" id="pkColor" aria-label="Seletor de cor">
+          <input type="text" id="pkText" aria-label="Cor em qualquer formato CSS" placeholder="#2446C4, rgb(), hsl(), oklch(), nome…" spellcheck="false" autocomplete="off">
+          <button id="pkEye" type="button">Conta-gotas</button>
+        </div>
+        <p class="msg" id="pkErr" hidden>Formato não reconhecido. Use HEX, rgb(), hsl(), oklch() ou um nome de cor CSS.</p>
+        <div class="sl"><label for="pkH">Matiz <output id="pkHv"></output></label><input type="range" id="pkH" min="0" max="360"></div>
+        <div class="sl"><label for="pkS">Saturação <output id="pkSv"></output></label><input type="range" id="pkS" min="0" max="100"></div>
+        <div class="sl"><label for="pkL">Luminosidade <output id="pkLv"></output></label><input type="range" id="pkL" min="0" max="100"></div>
+        <div class="sl"><label for="pkA">Opacidade <output id="pkAv"></output></label><input type="range" id="pkA" min="0" max="100"></div>
+        <p class="mu" id="pkInfo"></p>
+        <div class="row act"><button id="pkSave" class="primary" type="button">Salvar na biblioteca</button><button id="pkToGrad" type="button">Adicionar ao gradiente</button><button id="pkAll" type="button">Copiar todos</button></div>
+      </div>
+      <div class="card"><div id="pkFormats"></div></div>
+    </div>
+    <section>
+      <div class="sh"><h2>Biblioteca de cores</h2><div class="row"><button id="libCss" type="button">Copiar CSS</button></div></div>
+      <div class="card"><div id="lib"></div></div>
+    </section>
+  </div>
+
+  <div class="tool" id="tool-grad" hidden>
+    <div class="intro"><h1>Gerador de gradientes</h1><p class="mu">Monte o gradiente, confira a prévia e copie o CSS pronto para usar em <code>background</code>.</p></div>
+    <div class="gwrap">
+      <div class="card">
+        <div class="g-prev" id="gPrev"></div>
+        <div class="gctl">
+          <div class="seg" id="gType"><button type="button" data-v="linear">Linear</button><button type="button" data-v="radial">Radial</button><button type="button" data-v="conic">Cônico</button></div>
+          <select id="gShape" aria-label="Forma do gradiente radial" hidden><option value="circle">Círculo</option><option value="ellipse">Elipse</option></select>
+          <select id="gSpace" aria-label="Interpolação de cor"><option value="srgb">Interpolação sRGB</option><option value="oklab">Interpolação OKLab</option><option value="oklch">Interpolação OKLCH</option></select>
+        </div>
+        <div class="sl" id="gAngleRow"><label for="gAngle">Ângulo <output id="gAngleV"></output></label><input type="range" id="gAngle" min="0" max="360" value="90"></div>
+        <div id="gStops"></div>
+        <div class="row"><button id="gAdd" type="button">Adicionar cor</button><button id="gRev" type="button">Inverter</button><button id="gAecc" type="button">Usar paleta AECC</button></div>
+        <p class="lbl gl">Modelos</p>
+        <div class="chips" id="gPresets"></div>
+      </div>
+      <div class="card">
+        <p class="lbl">CSS</p>
+        <pre class="code" id="gCss"></pre>
+        <div class="row act"><button id="gCopyDecl" class="primary" type="button">Copiar CSS</button><button id="gCopyVal" type="button">Copiar só o valor</button></div>
+        <p class="mu tip">O primeiro <code>background</code> é a cor sólida de segurança; os seguintes sobrescrevem quando o navegador os entende.</p>
+      </div>
+    </div>
+  </div>
 
   <footer><p>Todo o cálculo é feito localmente no seu navegador, sem enviar dados. <span id="st"></span></p></footer>
 </div>
@@ -156,6 +212,7 @@
       <button type="button" data-k="hex">Copiar HEX</button>
       <button type="button" data-k="rgb">Copiar RGB</button>
     </div>
+    <button type="button" class="wide" data-k="pick">Abrir no seletor</button>
   </article>
 </template>
 </body>
